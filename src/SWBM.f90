@@ -73,6 +73,21 @@ PROGRAM SWBM
   
   ! Read Main input file
   call read_main_input(main_input_file, opt)
+  
+  !LS Read in irrigation ditch. water mover, ets segments
+  if (trim(ditch_file)       /= "") call read_irr_ditch_input_file(ditch_file)
+  if (trim(water_mover_file) /= "") call read_water_mover_input_file(water_mover_file)
+  if (trim(ets_segment_file) /= "") then
+    call read_ets_segment_file()
+  else
+    n_et_segs = 2  ! default
+  end if
+  
+  ! Copy template files over for writing (previously done by system_commands.txt)
+  call copy_file(sfr_template_file, trim(model_name)//'.sfr')
+  call copy_file(wel_template_file, trim(model_name)//'.wel')
+  call copy_ets_template(ets_template_file, trim(model_name)//'.ets', n_et_segs)  ! copying is trickier: need to input new ETS segment number
+  if (trim(sfr_jtf_file) /= "") call copy_file(sfr_jtf_file, trim(model_name)//'_SFR.jtf')  ! TODO should error if WRITE_UCODE is TRUE
 
   ! Write info to log
   write(*,'(A7,I6,A14,I4,A12,I5,A14,I5,A12,I3,A10,I5)') "npoly =", npoly, "nlandcover =", nlandcover, "nAgWells =", nAgWells, &
@@ -125,21 +140,6 @@ PROGRAM SWBM
 
   CALL readpoly(npoly, nrows, ncols)                  ! Read in field info
   CALL initialize_wells(npoly, nAgWells, nSpecWells, nMFRWells)  ! Read in Ag well info
-  
-  !LS Read in irrigation ditch. water mover, ets segments
-  if (trim(ditch_file)       /= "") call read_irr_ditch_input_file(ditch_file)
-  if (trim(water_mover_file) /= "") call read_water_mover_input_file(water_mover_file)
-  if (trim(ets_segment_file) /= "") then
-    call read_ets_segment_file()
-  else
-    n_et_segs = 2  ! default
-  end if
-  
-  ! Copy template files over for writing (previously done by system_commands.txt)
-  call copy_file(sfr_template_file, trim(model_name)//'.sfr')
-  call copy_file(wel_template_file, trim(model_name)//'.wel')
-  call copy_ets_template(ets_template_file, trim(model_name)//'.ets', n_et_segs)  ! copying is trickier: need to input new ETS segment number
-  if (trim(sfr_jtf_file) /= "") call copy_file(sfr_jtf_file, trim(model_name)//'_SFR.jtf')  ! TODO should error if WRITE_UCODE is TRUE
 
   open(unit=82, file = poly_landcover_file, status = 'old')
   read(82,*)  ! read header into nothing
