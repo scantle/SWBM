@@ -283,6 +283,8 @@ module m_read_main_input
           call item2char(strings, 2, curtail_frac_file)
         case("ET_CORRECTION")
           call item2char(strings, 2, et_cor_file)
+        case("ET_SEGMENTS")
+          call item2char(strings, 2, ets_segment_file)
         case("WATER_MOVER")
           call item2char(strings, 2, water_mover_file)
         case DEFAULT
@@ -366,5 +368,35 @@ module m_read_main_input
 
   end subroutine read_real_array_file
 
+!-------------------------------------------------------------------------------------------------!
+  
+  subroutine read_ets_segment_file()
+    use m_global, only: ets_segment_file, n_et_segs
+    use SWBM_output, only: ets_pxdp, ets_petm
+    implicit none
+    integer                :: i, id
+    character(200)         :: line
+    
+    reader => open_file_reader(ets_segment_file)
+    read(reader%unit,*) n_et_segs         ! includes an implied segment at 0
+    
+    allocate(ets_pxdp(n_et_segs-1), ets_petm(n_et_segs-1))
+    ets_pxdp = 0.0
+    ets_petm = 0.0
+    
+    i = 1
+    do
+      if (i>(n_et_segs-1)) exit
+      read(reader%unit,'(a200)')  line
+      line = adjustl(line)
+      if (line(1:1)=='#') cycle   ! skip comment
+      read(line,*) id, ets_pxdp(id), ets_petm(id)
+      i = i + 1   ! increment only when line read
+    end do
+    
+    call close_file(reader)
+    
+  end subroutine read_ets_segment_file
+  
 !-------------------------------------------------------------------------------------------------!
 end module m_read_main_input

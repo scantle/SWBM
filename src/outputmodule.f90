@@ -13,6 +13,7 @@ MODULE SWBM_output
   REAL, ALLOCATABLE, DIMENSION(:) :: landcover_effprecip, landcover_pET, landcover_deficiency
   REAL, ALLOCATABLE, DIMENSION(:) :: landcover_recharge, landcover_aET, landcover_delta_s
   REAL, ALLOCATABLE, DIMENSION(:) :: subws_sw_irr
+  REAL, ALLOCATABLE, DIMENSION(:) :: ets_pxdp, ets_petm
 
   integer,parameter               :: tab_iunit_start=667
   TYPE(budget_terms), ALLOCATABLE, DIMENSION(:) :: stream_WB
@@ -559,48 +560,57 @@ MODULE SWBM_output
    END SUBROUTINE print_annual
 
 !  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-     SUBROUTINE write_MODFLOW_ETS(im,numdays,nrows,ncols,nMFOverlaps, mf_overlap,Total_Ref_ET,ET_Zone_Cells, ET_Cells_ex_depth, npoly)
+  SUBROUTINE write_MODFLOW_ETS(im,numdays,nrows,ncols,nMFOverlaps, mf_overlap,Total_Ref_ET,ET_Zone_Cells, ET_Cells_ex_depth, npoly)
+    use m_global, only: n_et_segs
+    INTEGER, INTENT(IN) :: im,nrows,ncols, npoly, nMFOverlaps
+    INTEGER, INTENT(IN) :: ET_Zone_Cells(ncols,nrows)
+    TYPE(overlap), INTENT(IN) :: mf_overlap
+    REAL, INTENT(IN) :: Total_Ref_ET
+    REAL, INTENT(IN) :: ET_Cells_ex_depth(ncols, nrows)
+    INTEGER :: i, ip, numdays, row, col, k
+    REAL    :: et_rate
+    REAL    :: ET_matrix_out(ncols, nrows) !Extinction_depth_matrix,
 
-     INTEGER, INTENT(IN) :: im,nrows,ncols, npoly, nMFOverlaps
-     INTEGER, INTENT(IN) :: ET_Zone_Cells(ncols,nrows)
-     TYPE(overlap), INTENT(IN) :: mf_overlap
-     REAL, INTENT(IN) :: Total_Ref_ET
-     REAL, INTENT(IN) :: ET_Cells_ex_depth(ncols, nrows)
-     INTEGER :: ip, numdays, row, col, k
-     REAL    :: et_rate
-     REAL    :: ET_matrix_out(ncols, nrows) !Extinction_depth_matrix,
+    ! surgery - passing deficiency
+    ET_matrix_out = 0.
+    !Avg_Ref_ET = Total_Ref_ET/real(numdays)                                                   ! Calculate average Reference ET for populating ET package
 
-     ! surgery - passing deficiency
-     ET_matrix_out = 0.
-     !Avg_Ref_ET = Total_Ref_ET/real(numdays)                                                   ! Calculate average Reference ET for populating ET package
+    do k = 1, nMFOverlaps
+      row    = mf_overlap%irow(k)
+      col    = mf_overlap%icol(k)
+      et_rate = monthly(mf_overlap%pid(k))%deficiency / REAL(numdays)
+      ET_matrix_out(col, row) = ET_matrix_out(col, row) + et_rate * mf_overlap%w(k)
+    end do
 
-     do k = 1, nMFOverlaps
-       row    = mf_overlap%irow(k)
-       col    = mf_overlap%icol(k)
-       et_rate = monthly(mf_overlap%pid(k))%deficiency / REAL(numdays)
-       ET_matrix_out(col, row) = ET_matrix_out(col, row) + et_rate * mf_overlap%w(k)
-     end do
+    ET_matrix_out = ET_matrix_out * ET_Zone_Cells ! Only keeps ET values where ET from GW is active (cell value of 1)
+    !write(*,*) ET_Cells_ex_depth
 
-     ET_matrix_out = ET_matrix_out * ET_Zone_Cells ! Only keeps ET values where ET from GW is active (cell value of 1)
-     !write(*,*) ET_Cells_ex_depth
+    if (im==1) then
+      open(unit=83, file='SVIHM.ets', status = 'old', position = 'append')
+      write(83, *)"       20   1.00000(10e14.6)                   -1     ET RATE"
+      write(83,'(10e14.6)') ET_matrix_out                ! Write Max ET Rates
+      write(83,*)'       20   1.00000(10e14.6)                   -1     ET DEPTH'
+      write(83,'(10e14.6)') ET_Cells_ex_depth  ! Write ET Extinction Depth
+      if (n_et_segs>0) then
+        ! user input segments
+        do i=1, n_et_segs-1
+          write(83,'(8x,1PE11.4E2,a,i2)') ets_pxdp(i), '(20F6.3)                    -1     PXDP Segment', i
+          write(83,'(8x,1PE11.4E2,a,i2)') ets_petm(i), '(20F6.3)                    -1     PETM Segment', i
+        end do
+      else
+        ! default
+        write(83,*)'        04.9900e-01(20F6.3)                    -1     PXDP Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
+        write(83,*)'        04.9900e-01(20F6.3)                    -1     PETM Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
+      end if
+    else
+      write(83,*)'       -1         1         1        -1        -1'	   !  INETSS  INETSR  INETSX  INIETS  INSGDF
+      write(83, *)"       20   1.00000(10e14.6)                   -1     ET RATE"
+      write(83,'(10e14.6)') ET_matrix_out                ! Write Max ET Rates
+      write(83,*)'       20   1.00000(10e14.6)                   -1     ET DEPTH'
+      write(83,'(10e14.6)') ET_Cells_ex_depth  ! Write ET Extinction Depth
+    end if
 
-     if (im==1) then
-     	open(unit=83, file='SVIHM.ets', status = 'old', position = 'append')
-     	write(83, *)"       20   1.00000(10e14.6)                   -1     ET RATE"
-       write(83,'(10e14.6)') ET_matrix_out                ! Write Max ET Rates
-       write(83,*)'       20   1.00000(10e14.6)                   -1     ET DEPTH'
-       write(83,'(10e14.6)') ET_Cells_ex_depth  ! Write ET Extinction Depth
-       write(83,*)'        04.9900e-01(20F6.3)                    -1     PXDP Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
-       write(83,*)'        04.9900e-01(20F6.3)                    -1     PETM Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
-     else
-       write(83,*)'       -1         1         1        -1        -1'	   !  INETSS  INETSR  INETSX  INIETS  INSGDF
-       write(83, *)"       20   1.00000(10e14.6)                   -1     ET RATE"
-       write(83,'(10e14.6)') ET_matrix_out                ! Write Max ET Rates
-       write(83,*)'       20   1.00000(10e14.6)                   -1     ET DEPTH'
-       write(83,'(10e14.6)') ET_Cells_ex_depth  ! Write ET Extinction Depth
-     end if
-
-     END SUBROUTINE write_MODFLOW_ETS
+  END SUBROUTINE write_MODFLOW_ETS
 
 ! ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -956,5 +966,51 @@ SUBROUTINE write_UCODE_SFR_template(im, month, nSegs, model_name, total_days, da
   end subroutine copy_file
 
 !  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    
+  subroutine copy_ets_template(ets_template, to_file, nsegs)
+  ! Special copier to make sure ETS file gets the right number of segments
+    use m_file_io, only: t_file_reader, t_file_writer, open_file_reader, open_file_writer
+    use m_error_handler, only: error_handler
+    implicit none
+    character(*),intent(in)       :: ets_template, to_file
+    integer,intent(in)            :: nsegs
+    integer                       :: uin, uout, iostat, netsop, ietscb, npets
+    type(t_file_reader),pointer   :: fin
+    type(t_file_writer),pointer   :: fout
+    character(3000)               :: line
 
+    fin  => open_file_reader(ets_template)
+    fout => open_file_writer(to_file)
+    uin  = fin%unit
+    uout = fout%unit
+    
+    ! copy header lines, write corrected ets
+    do
+      read(uin, '(A)', iostat=iostat) line
+      line = adjustl(line)
+      if (line(1:1)=='#') then
+        write(uout, '(A)') trim(line)
+        cycle
+      else ! assumed: Dataset 1
+        read(line,*) netsop, ietscb, npets
+        write(uout, '(4i10)') netsop, ietscb, npets, nsegs
+        exit
+      end if
+    end do
+      
+    ! Now we can just do a straight copy
+    do
+      read(uin, '(A)', iostat=iostat) line
+      if (iostat /= 0) exit
+      write(uout, '(A)') trim(line)
+    end do
+
+    call fin%close_file()
+    call fout%close_file()
+  
+  
+  end subroutine copy_ets_template
+
+!  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  
 END MODULE SWBM_output

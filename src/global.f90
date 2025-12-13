@@ -8,6 +8,7 @@ module m_global
   integer          :: nSFR_inflow_segs
   integer          :: WYstart
   integer          :: n_daily_out
+  integer          :: n_et_segs
   character(100)   :: model_name
   
   ! Required Files
@@ -21,6 +22,7 @@ module m_global
   character(100)   :: poly_agwell_file
   character(100)   :: sfr_template_file
   character(100)   :: ets_template_file
+  character(100)   :: ets_segment_file
   character(100)   :: wel_template_file
   character(100)   :: agwell_locs_file
   character(100)   :: sfr_routing_file
@@ -59,6 +61,7 @@ module m_global
   nSFR_inflow_segs = 0
   WYstart          = 0
   n_daily_out      = 0
+  n_et_segs        = 0
   
   ! Reals
   
@@ -72,6 +75,7 @@ module m_global
   poly_landcover_file     = ""
   sfr_template_file       = ""
   ets_template_file       = ""
+  ets_segment_file        = ""
   wel_template_file       = ""
   agwell_locs_file        = ""
   sfr_routing_file        = ""
