@@ -594,13 +594,15 @@ MODULE SWBM_output
       if (n_et_segs>0) then
         ! user input segments
         do i=1, n_et_segs-1
-          write(83,'(8x,1PE11.4E2,a,i2)') ets_pxdp(i), '(20F6.3)                    -1     PXDP Segment', i
-          write(83,'(8x,1PE11.4E2,a,i2)') ets_petm(i), '(20F6.3)                    -1     PETM Segment', i
+          !write(83,'(8x,1PE11.4E2,a,i2)') ets_pxdp(i), '(20F6.3)                    -1     PXDP Segment', i
+          !write(83,'(8x,1PE11.4E2,a,i2)') ets_petm(i), '(20F6.3)                    -1     PETM Segment', i
+          write(83,'(8X,A,1PE11.4E2,8X,A,i2)') 'CONSTANT ', ets_pxdp(i), 'PXDP Segment', i
+          write(83,'(8X,A,1PE11.4E2,8X,A,i2)') 'CONSTANT ', ets_petm(i), 'PETM Segment', i
         end do
       else
-        ! default
-        write(83,*)'        04.9900e-01(20F6.3)                    -1     PXDP Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
-        write(83,*)'        04.9900e-01(20F6.3)                    -1     PETM Segment 1'    ! Linear decrease in ET from land surface to 0.5 m below surface
+        ! default: linear decrease in ET from land surface to 0.5 m below surface
+        write(83,'(8X,A,1PE11.4E2,8X,A,I2)') 'CONSTANT ', 4.99E-01, 'PXDP Segment', 1
+        write(83,'(8X,A,1PE11.4E2,8X,A,I2)') 'CONSTANT ', 4.99E-01, 'PETM Segment', 1
       end if
     else
       write(83,*)'       -1         1         1        -1        -1'	   !  INETSS  INETSR  INETSX  INIETS  INSGDF
