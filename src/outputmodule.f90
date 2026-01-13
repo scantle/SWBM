@@ -561,7 +561,7 @@ MODULE SWBM_output
 
 !  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   SUBROUTINE write_MODFLOW_ETS(im,numdays,nrows,ncols,nMFOverlaps, mf_overlap,Total_Ref_ET,ET_Zone_Cells, ET_Cells_ex_depth, npoly)
-    use m_global, only: n_et_segs
+    use m_global, only: ets_segment_file, n_et_segs
     INTEGER, INTENT(IN) :: im,nrows,ncols, npoly, nMFOverlaps
     INTEGER, INTENT(IN) :: ET_Zone_Cells(ncols,nrows)
     TYPE(overlap), INTENT(IN) :: mf_overlap
@@ -591,7 +591,7 @@ MODULE SWBM_output
       write(83,'(10e14.6)') ET_matrix_out                ! Write Max ET Rates
       write(83,*)'       20   1.00000(10e14.6)                   -1     ET DEPTH'
       write(83,'(10e14.6)') ET_Cells_ex_depth  ! Write ET Extinction Depth
-      if (n_et_segs>0) then
+      if (trim(ets_segment_file) /= "") then
         ! user input segments
         do i=1, n_et_segs-1
           !write(83,'(8x,1PE11.4E2,a,i2)') ets_pxdp(i), '(20F6.3)                    -1     PXDP Segment', i
