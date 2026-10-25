@@ -176,8 +176,10 @@ MODULE irrigation
       seg = SFR_allocation(i)%SFR_segment
       avg_frac = sum(SFR_allocation(i)%frac_subws_flow(1:looplen))/looplen
       
-      ! Average flow
-      SFR_Routing(seg)%FLOW = (irr_sw(wsid)%avail_sw_vol*avg_frac)/numdays + sum(non_irr_sw(i)%inflow(1:looplen))
+      ! Average flow. More than one inflow may be mapped to the same SFR
+      ! segment, so accumulate each contribution after the segment flows
+      ! are initialized to zero above.
+      SFR_Routing(seg)%FLOW = SFR_Routing(seg)%FLOW + (irr_sw(wsid)%avail_sw_vol*avg_frac)/numdays + sum(non_irr_sw(i)%inflow(1:looplen))
       
       if (daily_sw .and. irr_sw(wsid)%avail_sw_vol > 0.0) then
         flowsum = sum(irr_sw(wsid)%inflow(1:looplen))
@@ -187,7 +189,8 @@ MODULE irrigation
         ! available. We know it's all allocated already!
         do j=1, numdays
           avg_frac = (irr_sw(wsid)%inflow(j) / flowsum)
-          SFR_Routing(seg)%FLOW_DAILY(j) = non_irr_sw(i)%inflow(j) + &
+          SFR_Routing(seg)%FLOW_DAILY(j) = SFR_Routing(seg)%FLOW_DAILY(j) + &
+                                           non_irr_sw(i)%inflow(j) + &
                                            (irr_sw(wsid)%inflow(j) - (irr_sw(wsid)%irr_demand * avg_frac)) * &
                                            SFR_allocation(i)%frac_subws_flow(j)
                                            
@@ -199,7 +202,7 @@ MODULE irrigation
         !end if
       else if (daily_sw .and. irr_sw(wsid)%avail_sw_vol == 0.0) then 
         ! The available flow will just be the daily nonirrigation inflow
-        SFR_Routing(seg)%FLOW_DAILY(1:looplen) = non_irr_sw(i)%inflow(1:looplen)
+        SFR_Routing(seg)%FLOW_DAILY(1:looplen) = SFR_Routing(seg)%FLOW_DAILY(1:looplen) + non_irr_sw(i)%inflow(1:looplen)
       end if
       ! Debug
       !if (i==1) write(*,'(3a5,4a14)') 'i','wsid','seg','SWRemainder','AvgDailyPump','Flow','AvgDailyFlow'
